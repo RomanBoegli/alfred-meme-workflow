@@ -4,6 +4,7 @@
 
 - Videos (MP4, MOV, M4V) are memes too: they stay videos, keep their sound and show up in the grid with 🎬 and a still frame. `↩` copies the video file, so it pastes with sound wherever a file can be pasted. No `ffmpeg` needed.
 - Adding a video offers **Convert to an animated GIF** in the overview (needs `ffmpeg`), which was the only option before. WebM stickers are still converted by default.
+- The starter collection has its first two video memes.
 - Videos that were already lying in your meme folder appear in the grid; `memeadmin` → **Annotate … without details** gives them a title and keywords.
 
 ## 2.1.0
