@@ -2,7 +2,7 @@
 
 A fast meme browser for your own collection. Find a meme by name or mood in an [Alfred](https://www.alfredapp.com) thumbnail grid and paste it anywhere. Add, annotate and remove memes without leaving Alfred.
 
-Requires Alfred 5.5+ with the Powerpack and macOS 15+. Optional: `ffmpeg` to turn videos into animated memes (`brew install ffmpeg gifsicle`).
+Requires Alfred 5.5+ with the Powerpack and macOS 15+. Optional: `ffmpeg` to turn videos into animated GIFs (`brew install ffmpeg gifsicle`).
 
 ## Install
 
@@ -30,9 +30,9 @@ Typos are forgiven in the words you type after `meme` before pressing `↩`; typ
 
 Adding walks you through **title → keywords → notes → source**, then shows an overview where you can still change anything (including the filename) before saving. Keywords are comma-separated; `⇥` completes one already in use. The overview also offers **Cut out the subject**, which removes the background with macOS's built-in subject detection and saves a transparent PNG.
 
-Animated memes are marked with ▶︎ in the grid. Videos (WebM, MP4, MOV) become animated GIFs with transparency kept, because animated WebP doesn't play in PowerPoint; switch to WebP in *Configure Workflow* if you prefer (needs `img2webp`).
+Animated memes are marked with ▶︎ in the grid, videos with 🎬. Videos (MP4, MOV, M4V) stay videos and keep their sound. The overview offers **Convert to an animated GIF** instead (needs `ffmpeg`; no sound, first 10 seconds, transparency kept), which is the default for WebM stickers. Converted videos become GIFs because animated WebP doesn't play in PowerPoint; switch to WebP in *Configure Workflow* if you prefer (needs `img2webp`).
 
-Copying puts the file *and* PNG image data on the clipboard, so pasting works in Slack and Mail as well as browsers and web apps. GIFs stay animated and WebP is converted.
+Copying an image puts the file *and* PNG image data on the clipboard, so pasting works in Slack and Mail as well as browsers and web apps. GIFs stay animated and WebP is converted. A video is copied as the file itself, like `⌘C` in Finder, so it pastes with its sound wherever a file can be pasted; apps that only take pasted image data get nothing.
 
 ## The index
 
@@ -69,6 +69,7 @@ To add memes with a hotkey, set one on the workflow's **Hotkey** trigger.
 | `src/memes.js` | Grid, management menu, add/edit guide, starter collection, YAML index |
 | `src/copy.zsh`, `src/copy.applescript` | Clipboard and auto-paste |
 | `src/animate.zsh` | Video → animated GIF/WebP with transparency |
+| `src/thumb.zsh` | Still frame of a video, used as its icon |
 | `memes/` | The starter collection |
 | `bin/build`, `bin/link`, `bin/release` | Package, link into Alfred, tag a release |
 | `.github/workflows/release.yml` | Publishes `memes.alfredworkflow` and `memes-starter.zip` for each `v*` tag |

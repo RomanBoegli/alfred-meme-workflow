@@ -5,7 +5,7 @@
 //   form [query]     Script Filter for the add/edit form (reached via the "form" external trigger)
 //   act <json|paths> performs a menu/form action and tells Alfred what to show next
 //
-// The collection is a folder of images plus `_index.yml`. The form session
+// The collection is a folder of images and videos plus `_index.yml`. The form session
 // (which file is being edited and the values entered so far) lives in the
 // workflow cache folder between Alfred invocations.
 
@@ -16,7 +16,7 @@ ObjC.import('CoreImage');
 
 const fm = $.NSFileManager.defaultManager;
 const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'heic'];
-// converted to an animated image on import (needs ffmpeg)
+// kept as they are (sound included), or converted to an animated image on import (needs ffmpeg)
 const VIDEO_EXT = ['webm', 'mp4', 'mov', 'm4v'];
 const TOOL_DIRS = ['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin'];
 // curated memes with notes, published with every release (bin/build)
@@ -37,6 +37,7 @@ const ICONS = {
 	source: 'BookmarkIcon.icns',
 	filename: 'ToolbarCustomizeIcon.icns',
 	cutout: 'ToolbarAdvanced.icns',
+	video: 'SidebarMoviesFolder.icns',
 	starter: 'DownloadsFolder.icns',
 	folder: 'GenericFolderIcon.icns',
 };
@@ -45,7 +46,7 @@ function icon(name) {
 	return { path: SYSTEM_ICONS + ICONS[name] };
 }
 
-const INDEX_HEADER = `# Meme collection index. One entry per image file in this folder.
+const INDEX_HEADER = `# Meme collection index. One entry per image or video in this folder.
 #
 #   title:     name shown in Alfred
 #   keywords:  words you'd search for: moods, reactions, characters
@@ -95,10 +96,14 @@ function indexPath() {
 	return `${dir}/${INDEX_FILE}`;
 }
 
-function sessionPath() {
+function cacheDir() {
 	const cache = env('alfred_workflow_cache') || $.NSTemporaryDirectory().js + 'memes-workflow';
 	fm.createDirectoryAtPathWithIntermediateDirectoriesAttributesError(cache, true, $(), null);
-	return cache + '/session.json';
+	return cache;
+}
+
+function sessionPath() {
+	return cacheDir() + '/session.json';
 }
 
 function exists(p) {
@@ -133,6 +138,10 @@ function isImage(p) {
 
 function isVideo(p) {
 	return VIDEO_EXT.includes(extOf(p));
+}
+
+function isMeme(p) {
+	return isImage(p) || isVideo(p);
 }
 
 function hasTool(name) {
@@ -212,11 +221,11 @@ function byName(a, b) {
 	return a < b ? -1 : a > b ? 1 : 0;
 }
 
-function listImages() {
+function listMemes() {
 	const dir = memesDir();
 	const names = fm.contentsOfDirectoryAtPathError(dir, null);
 	if (names.isNil()) return [];
-	return names.js.map(n => n.js).filter(n => !n.startsWith('.') && isImage(n))
+	return names.js.map(n => n.js).filter(n => !n.startsWith('.') && isMeme(n))
 		.sort(byName);
 }
 
@@ -272,7 +281,7 @@ function score(query, m) {
 		title: words(m.title),
 		keywords: words(m.keywords),
 		notes: words(m.notes),
-		other: words(m.extra, m.name, m.animated ? 'animated' : ''),
+		other: words(m.extra, m.name, m.animated ? 'animated' : '', m.video ? 'video' : ''),
 	};
 	let total = 0;
 	for (const q of words(query)) {
@@ -442,9 +451,9 @@ function saveIndex(index) {
 	writeText(indexPath(), stringifyYaml(index));
 }
 
-// Every image on disk, merged with its index entry (if any).
+// Every meme on disk, merged with its index entry (if any).
 function collection(index = loadIndex()) {
-	return listImages().map(name => {
+	return listMemes().map(name => {
 		const e = index[name] || {};
 		return {
 			name,
@@ -454,18 +463,35 @@ function collection(index = loadIndex()) {
 			keywords: Array.isArray(e.keywords) ? e.keywords : parseKeywords(e.keywords || ''),
 			notes: e.notes || '',
 			animated: isAnimated(`${memesDir()}/${name}`),
+			video: isVideo(name),
 			extra: Object.keys(e).filter(k => !FIELDS.includes(k)).map(k => [].concat(e[k]).join(' ')),
 		};
 	});
 }
 
 function haystack(m) {
-	return [m.title, m.keywords, m.notes, m.extra, m.name, m.animated ? 'animated' : ''];
+	return [m.title, m.keywords, m.notes, m.extra, m.name, m.animated ? 'animated' : '', m.video ? 'video' : ''];
 }
 
-// Grid thumbnails don't move, so animated memes get a marker.
+// Grid thumbnails don't move, so animated memes and videos get a marker.
 function displayTitle(m) {
-	return m.animated ? `▶︎ ${m.title}` : m.title;
+	return m.video ? `🎬 ${m.title}` : m.animated ? `▶︎ ${m.title}` : m.title;
+}
+
+// Alfred can't show a video file as an icon, so a still frame of it is kept in
+// the cache. A video no frame can be made of gets an empty marker, so it isn't
+// tried again every time, and shows its file icon.
+function iconFor(p) {
+	if (!isVideo(p)) return { path: p };
+	const attrs = fm.attributesOfItemAtPathError(p, null);
+	const stamp = attrs.isNil() ? 0 : Math.round(attrs.objectForKey($.NSFileModificationDate).timeIntervalSince1970);
+	const still = `${cacheDir()}/stills/${slug(basename(p))}-${stamp}.png`;
+	if (!exists(still) && !exists(`${still}.none`)) {
+		fm.createDirectoryAtPathWithIntermediateDirectoriesAttributesError(dirname(still), true, $(), null);
+		shell(`${shellQuote(workflowDir() + '/src/thumb.zsh')} ${shellQuote(p)} ${shellQuote(still)}`);
+		if (!exists(still)) writeText(`${still}.none`, '');
+	}
+	return exists(still) ? { path: still } : { type: 'fileicon', path: p };
 }
 
 function allKeywords(index) {
@@ -525,6 +551,9 @@ function startSession(paths) {
 		mode: inCollection ? 'edit' : 'add',
 		guided: !entry,
 		step: entry ? 'overview' : 'title',
+		// videos keep their sound unless turned into an animated image; WebM
+		// (stickers) plays in few apps, so it is converted when that's possible
+		convert: !inCollection && extOf(first) === 'webm' && hasTool('ffmpeg'),
 		source: first,
 		file: name,
 		original: name,
@@ -542,7 +571,8 @@ function startSession(paths) {
 
 function targetExt(s) {
 	if (s.cutout) return 'png';
-	return s.mode === 'add' && isVideo(s.source) ? animatedExt() : extOf(s.file);
+	if (s.mode === 'add' && isVideo(s.source)) return s.convert ? animatedExt() : extOf(s.source);
+	return extOf(s.file);
 }
 
 function prefill(s) {
@@ -580,10 +610,10 @@ function grid(query) {
 			uid: m.name,
 			type: 'file:skipcheck',
 			title: displayTitle(m),
-			subtitle: (m.animated ? 'Animated · ' : '') + (m.indexed ? m.notes || m.keywords.join(', ') : 'not annotated · ⌃↩ to add details'),
+			subtitle: (m.video ? 'Video · ' : m.animated ? 'Animated · ' : '') + (m.indexed ? m.notes || m.keywords.join(', ') : 'not annotated · ⌃↩ to add details'),
 			match: words(haystack(m)).join(' '),
 			arg: m.path,
-			icon: { path: m.path },
+			icon: iconFor(m.path),
 			quicklookurl: m.path,
 			text: { copy: m.path, largetype: m.notes || m.title },
 			mods: {
@@ -649,13 +679,13 @@ function menu(query) {
 				title: `Continue ${s.mode === 'add' ? 'adding' : 'editing'} "${s.values.title}"`,
 				subtitle: 'Pick up where you left off · ⌘↩ discard',
 				arg: act('resume'),
-				icon: { path: sessionImage(s) },
+				icon: iconFor(sessionImage(s)),
 				mods: { cmd: { arg: act('cancel'), subtitle: 'Discard the unsaved changes' } },
 			});
 		}
 		items.push({
 			title: 'Add the files selected in Finder',
-			subtitle: 'Or select images and use the "Add to Memes" Universal Action',
+			subtitle: 'Or select images or videos and use the "Add to Memes" Universal Action',
 			arg: act('add-finder'),
 			icon: icon('add'),
 		});
@@ -685,7 +715,7 @@ function menu(query) {
 		title: displayTitle(m),
 		subtitle: `Edit · ${m.indexed ? m.keywords.join(', ') : 'not annotated'}`,
 		arg: act('edit', { file: m.name }),
-		icon: { path: m.path },
+		icon: iconFor(m.path),
 		quicklookurl: m.path,
 		mods: { cmd: { arg: act('ask-remove', { file: m.name }), subtitle: 'Remove from the collection…' } },
 	}));
@@ -702,7 +732,7 @@ function form(query) {
 
 	const v = s.values;
 	const image = sessionImage(s);
-	const base = { icon: { path: image }, quicklookurl: image };
+	const base = { icon: iconFor(image), quicklookurl: image };
 	const act = (cmd, extra = {}) => JSON.stringify(Object.assign({ cmd }, extra));
 	const progress = s.guided ? `Step ${GUIDED_STEPS.indexOf(s.step) + 1}/${GUIDED_STEPS.length} · ` : '';
 	const queued = s.queue.length ? ` · ${s.queue.length} more queued` : '';
@@ -785,7 +815,8 @@ function form(query) {
 			items.push(item({
 				title: s.mode === 'add' ? `Add "${v.title}" to the collection` : `Save "${v.title}"`,
 				subtitle: `${s.mode === 'edit' ? 'Writes the changes to _index.yml'
-					: isVideo(s.source) ? `Converts it to an animated ${targetExt(s).toUpperCase()} as ${fileName}`
+					: isVideo(s.source) && s.convert ? `Converts it to an animated ${targetExt(s).toUpperCase()} as ${fileName}, without sound`
+					: isVideo(s.source) ? `Copies the video as ${fileName}, sound included`
 					: `Copies the file as ${fileName}`}${queued} · ⇧ preview`,
 				arg: act('save'),
 			}));
@@ -794,6 +825,11 @@ function form(query) {
 			items.push(field('Notes', v.notes.replace(/\n/g, ' '), 'notes', '—'));
 			items.push(field('Source', v.source, 'source', '—'));
 			items.push(field('Filename', fileName, 'filename', ''));
+			if (s.mode === 'add' && isVideo(s.source) && s.convert) {
+				items.push(item({ title: 'Keep it as a video', subtitle: 'Keeps the sound · pastes as a file', arg: act('convert', { on: false }), icon: icon('video') }));
+			} else if (s.mode === 'add' && isVideo(s.source) && hasTool('ffmpeg')) {
+				items.push(item({ title: `Convert to an animated ${animatedExt().toUpperCase()}`, subtitle: 'No sound, first 10 seconds · for apps that only take pasted images', arg: act('convert', { on: true }), icon: icon('video') }));
+			}
 			if (s.cutout) {
 				items.push(item({ title: 'Undo cut-out', subtitle: 'Keep the original background', arg: act('uncut'), icon: icon('cancel') }));
 			} else if (canCutOut(s)) {
@@ -886,6 +922,11 @@ function act(args) {
 			if (s.renamed) s.file = s.file.replace(/\.[^.]+$/, `.${extOf(originalImage(s))}`);
 			return showForm(s);
 
+		case 'convert':
+			s.convert = c.on;
+			if (s.renamed) s.file = s.file.replace(/\.[^.]+$/, `.${targetExt(s)}`);
+			return showForm(s);
+
 		case 'save':
 			return save(s);
 
@@ -894,7 +935,7 @@ function act(args) {
 
 		case 'prune': {
 			const index = loadIndex();
-			const onDisk = listImages();
+			const onDisk = listMemes();
 			const orphans = Object.keys(index).filter(n => !onDisk.includes(n));
 			orphans.forEach(n => delete index[n]);
 			saveIndex(index);
@@ -911,12 +952,8 @@ function act(args) {
 
 function add(paths) {
 	paths = paths.filter(p => p && exists(p));
-	const videos = paths.filter(isVideo);
-	const usable = paths.filter(p => isImage(p) || (isVideo(p) && hasTool('ffmpeg')));
-	if (!usable.length) {
-		if (videos.length) return next('notify', 'Videos are converted to animated images with ffmpeg: brew install ffmpeg');
-		return next('notify', paths.length ? 'No supported files selected (PNG, JPG, GIF, WebP, HEIC, WebM, MP4, MOV)' : 'Nothing selected');
-	}
+	const usable = paths.filter(isMeme);
+	if (!usable.length) return next('notify', paths.length ? 'No supported files selected (PNG, JPG, GIF, WebP, HEIC, MP4, MOV, WebM)' : 'Nothing selected');
 	return showForm(startSession(usable));
 }
 
@@ -928,7 +965,7 @@ function save(s) {
 	if (s.mode === 'add') {
 		name = targetName(s);
 		if (exists(`${dir}/${name}`)) return next('notify', `${name} already exists, pick another filename`);
-		if (isVideo(s.source)) {
+		if (isVideo(s.source) && s.convert) {
 			const target = `${dir}/${name.replace(/\.[^.]+$/, '')}`;
 			name = basename(shell(`animated_format=${animatedExt()} ${shellQuote(workflowDir() + '/src/animate.zsh')} ${shellQuote(s.source)} ${shellQuote(target)}`).trim());
 		} else if (s.cutout) {
@@ -987,7 +1024,7 @@ function addStarter() {
 	}
 	const starterIndex = parseYaml(readText(`${tmp}/memes/${INDEX_FILE}`) || '');
 	const index = loadIndex();
-	const names = fm.contentsOfDirectoryAtPathError(`${tmp}/memes`, null).js.map(n => n.js).filter(isImage);
+	const names = fm.contentsOfDirectoryAtPathError(`${tmp}/memes`, null).js.map(n => n.js).filter(isMeme);
 	let added = 0;
 	for (const name of names) {
 		if (exists(`${dir}/${name}`)) continue;

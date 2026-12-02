@@ -1,4 +1,4 @@
-# Meme collection index. One entry per image file in this folder.
+# Meme collection index. One entry per image or video in this folder.
 #
 #   title:     name shown in Alfred
 #   keywords:  words you'd search for: moods, reactions, characters
@@ -74,6 +74,12 @@ cat_cuddling.webp:
   keywords: [cat, love, cuddle, cute, wholesome, affection, hug, cozy, pet]
   notes: Man hugging a very content cat, cheek to cheek. Love, affection, cozy and wholesome.
   added: 2026-10-28
+
+cat_high_sleepy_tired_confused.png:
+  title: cat high sleepy tired confused
+  keywords: [cat]
+  notes: schlafgesicht, verschlafen, müd, tired
+  added: 2026-10-29
 
 caveman_computer.webp:
   title: caveman computer
@@ -495,6 +501,11 @@ Milk_Big_Eyes.png:
   notes: Rage comic face with huge bloodshot eyes and milk dripping. Shocked, wide-eyed, what did I just see?
   added: 2026-10-28
 
+mmmh_weiss_ich_nicht_digga.gif:
+  title: mmmh weiss ich nicht digga
+  keywords: [mmhh, weiss ich nicht, digga]
+  added: 2026-11-18
+
 mocking_spongebob.png:
   title: Mocking SpongeBob
   keywords: [mocking, sarcasm, sarcastic, spongebob, chicken, repeat, derp, chicken pose, alternating caps, repeat back]
@@ -662,6 +673,11 @@ Serious_No_Kidding_Grumpy.png:
   keywords: [not kidding, serious, grumpy, unimpressed, annoyed, not amused]
   notes: Rage comic face with half-closed eyes, grumpy and serious. Not kidding, not amused.
   added: 2026-10-28
+
+shia_labeouf_just_do_it_motivational_speech.gif:
+  title: Shia LaBeouf Just Do It Motivational Speech
+  keywords: [just do it, motivation]
+  added: 2026-11-18
 
 side_eye_chloe.png:
   title: Side-eyeing Chloe

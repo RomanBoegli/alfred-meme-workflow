@@ -616,7 +616,7 @@
 	<string>A fast meme browser for your own collection. Pick your meme folder in Configure Workflow; an empty folder is fine.
 
 meme [query]   Grid of all memes. The query after the keyword is typo-tolerant and ranked; typing inside the grid filters further.
-  ↩   copy the meme (file + image data)
+  ↩   copy the meme (file + image data; videos as the file)
   ⌘↩  reveal in Finder
   ⌥↩  copy the file path
   ⌃↩  edit its details
@@ -624,7 +624,7 @@ meme [query]   Grid of all memes. The query after the keyword is typo-tolerant a
 
 memeadmin [query]  Manage the collection: add the Finder selection, add the starter collection (160 curated memes with notes), annotate memes without details, edit or remove (⌘↩) a meme.
 
-Add images or short videos from Finder with the "Add to Memes" Universal Action, or set a hotkey on the Hotkey trigger. Videos become animated GIFs (needs ffmpeg). Animated memes show ▶︎ in the grid. A short guide asks for title, keywords, notes and source.
+Add images or short videos from Finder with the "Add to Memes" Universal Action, or set a hotkey on the Hotkey trigger. Videos keep their sound and paste as files; they can be turned into animated GIFs instead (needs ffmpeg). Animated memes show ▶︎ in the grid, videos 🎬. A short guide asks for title, keywords, notes and source.
 
 Details live in _index.yml inside the meme folder.
 </string>
@@ -838,7 +838,7 @@ Details live in _index.yml inside the meme folder.
 				</array>
 			</dict>
 			<key>description</key>
-			<string>Format videos are converted to. WebP needs img2webp (brew install webp); GIF also works in PowerPoint.</string>
+			<string>Format for videos you convert to an animated image. WebP needs img2webp (brew install webp); GIF also works in PowerPoint.</string>
 			<key>label</key>
 			<string>Animated format</string>
 			<key>type</key>
@@ -871,7 +871,7 @@ Details live in _index.yml inside the meme folder.
 	<key>variablesdontexport</key>
 	<array/>
 	<key>version</key>
-	<string>2.1.0</string>
+	<string>2.2.0</string>
 	<key>webaddress</key>
 	<string>https://github.com/RomanBoegli/alfred-meme-workflow</string>
 </dict>
